@@ -1,0 +1,244 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "greeting",
+  "Metadata": {
+    "entryPointPosition": {"x": 20, "y": 20},
+    "snapToGrid": false
+  },
+  "Actions": [
+    {
+      "Identifier": "greeting",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "Thank you for calling. Please wait while we look up your information."
+      },
+      "Transitions": {
+        "NextAction": "invoke-salesforce-lookup",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "invoke-salesforce-lookup",
+      "Type": "InvokeExternalResource",
+      "Parameters": {
+        "FunctionArn": "arn:aws:lambda:us-east-1:628952551539:function:AWSConnect-Salesforce-Integration",
+        "TimeLimit": "8"
+      },
+      "Transitions": {
+        "NextAction": "check-queue-status",
+        "Errors": [
+          {
+            "NextAction": "check-queue-status",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "check-queue-status",
+      "Type": "CheckHoursOfOperation",
+      "Parameters": {
+        "HoursOfOperationId": "arn:aws:connect:us-east-1:628952551539:instance/4b272ecb-0861-489f-aaad-dd30d67dde4a/operating-hours/default"
+      },
+      "Transitions": {
+        "NextAction": "check-staffing",
+        "Errors": [
+          {
+            "NextAction": "voicemail-prompt",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": [
+          {
+            "NextAction": "check-staffing",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["InHours"]
+            }
+          },
+          {
+            "NextAction": "voicemail-prompt",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["OutOfHours"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "check-staffing",
+      "Type": "CheckStaffing",
+      "Parameters": {
+        "QueueId": "arn:aws:connect:us-east-1:628952551539:instance/4b272ecb-0861-489f-aaad-dd30d67dde4a/queue/787e9c97-1c40-41b7-9722-829bf6dbf022"
+      },
+      "Transitions": {
+        "NextAction": "transfer-queue",
+        "Errors": [
+          {
+            "NextAction": "voicemail-prompt",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": [
+          {
+            "NextAction": "transfer-queue",
+            "Condition": {
+              "Operator": "NumberGreaterThan",
+              "Operands": ["0"]
+            }
+          },
+          {
+            "NextAction": "voicemail-prompt",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": ["0"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "Identifier": "transfer-queue",
+      "Type": "TransferToQueue",
+      "Parameters": {
+        "QueueId": "arn:aws:connect:us-east-1:628952551539:instance/4b272ecb-0861-489f-aaad-dd30d67dde4a/queue/787e9c97-1c40-41b7-9722-829bf6dbf022"
+      },
+      "Transitions": {
+        "NextAction": "",
+        "Errors": [
+          {
+            "NextAction": "voicemail-prompt",
+            "ErrorType": "QueueAtCapacity"
+          },
+          {
+            "NextAction": "disconnect",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "voicemail-prompt",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "All of our agents are currently unavailable. Please leave a message after the beep, and we will call you back as soon as possible."
+      },
+      "Transitions": {
+        "NextAction": "play-beep",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "play-beep",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "<speak><prosody volume='loud'>Beep</prosody></speak>",
+        "TextToSpeechType": "ssml"
+      },
+      "Transitions": {
+        "NextAction": "start-recording",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "start-recording",
+      "Type": "StartMediaStreaming",
+      "Parameters": {
+        "Track": "FROM_CUSTOMER",
+        "Destination": "S3"
+      },
+      "Transitions": {
+        "NextAction": "record-voicemail",
+        "Errors": [
+          {
+            "NextAction": "record-voicemail",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "record-voicemail",
+      "Type": "GetUserInput",
+      "Parameters": {
+        "Text": "",
+        "MaxDigits": "0",
+        "Timeout": "60",
+        "EncryptionKey": ""
+      },
+      "Transitions": {
+        "NextAction": "stop-recording",
+        "Errors": [
+          {
+            "NextAction": "stop-recording",
+            "ErrorType": "Timeout"
+          },
+          {
+            "NextAction": "stop-recording",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "stop-recording",
+      "Type": "StopMediaStreaming",
+      "Parameters": {},
+      "Transitions": {
+        "NextAction": "store-voicemail-metadata",
+        "Errors": [
+          {
+            "NextAction": "store-voicemail-metadata",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "store-voicemail-metadata",
+      "Type": "InvokeExternalResource",
+      "Parameters": {
+        "FunctionArn": "arn:aws:lambda:us-east-1:628952551539:function:AWSConnect-Voicemail-Handler",
+        "TimeLimit": "8"
+      },
+      "Transitions": {
+        "NextAction": "thank-you",
+        "Errors": [
+          {
+            "NextAction": "thank-you",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "thank-you",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "Thank you for your message. We will call you back shortly. Goodbye."
+      },
+      "Transitions": {
+        "NextAction": "disconnect",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "disconnect",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {}
+    }
+  ]
+}
+

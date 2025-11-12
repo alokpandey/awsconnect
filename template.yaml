@@ -1,0 +1,185 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: AWS Connect - Salesforce Integration POC
+
+Parameters:
+  SalesforceSecretName:
+    Type: String
+    Default: salesforce/credentials
+    Description: Name of the secret in AWS Secrets Manager containing Salesforce credentials
+
+  PinpointAppId:
+    Type: String
+    Default: ""
+    Description: Amazon Pinpoint Application ID for SMS (optional, will use SNS if not provided)
+
+  EUMPoolId:
+    Type: String
+    Default: ""
+    Description: Amazon End User Messaging Pool ID for SMS (recommended - replaces Pinpoint)
+
+Resources:
+  # Lambda Function for Salesforce Integration
+  SalesforceIntegrationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: AWSConnect-Salesforce-Integration
+      CodeUri: lambda/
+      Handler: salesforce_integration.lambda_handler
+      Runtime: python3.11
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          SALESFORCE_SECRET_NAME: !Ref SalesforceSecretName
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${SalesforceSecretName}*'
+            - Effect: Allow
+              Action:
+                - logs:CreateLogGroup
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource: '*'
+
+  # Lambda Function for Agent Case Creation (via API Gateway)
+  AgentCaseCreationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: AWSConnect-Agent-Case-Creation
+      CodeUri: lambda/
+      Handler: agent_case_creation.lambda_handler
+      Runtime: python3.11
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          SALESFORCE_SECRET_NAME: !Ref SalesforceSecretName
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${SalesforceSecretName}*'
+            - Effect: Allow
+              Action:
+                - logs:CreateLogGroup
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource: '*'
+      Events:
+        CreateCaseApi:
+          Type: Api
+          Properties:
+            Path: /create-case
+            Method: post
+            RestApiId: !Ref AgentWorkspaceApi
+
+  # API Gateway for Agent Workspace
+  AgentWorkspaceApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: "'POST, OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+
+  # Lambda permission for AWS Connect to invoke the function
+  ConnectInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SalesforceIntegrationFunction
+      Action: lambda:InvokeFunction
+      Principal: connect.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+
+  # Lambda Function for SMS Integration
+  SMSIntegrationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: AWSConnect-SMS-Integration
+      CodeUri: lambda/
+      Handler: sms_integration.lambda_handler
+      Runtime: python3.11
+      Timeout: 30
+      MemorySize: 256
+      Environment:
+        Variables:
+          SALESFORCE_SECRET_NAME: !Ref SalesforceSecretName
+          PINPOINT_APP_ID: !Ref PinpointAppId
+          EUM_POOL_ID: !Ref EUMPoolId
+      Policies:
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - secretsmanager:GetSecretValue
+              Resource: !Sub 'arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${SalesforceSecretName}*'
+            - Effect: Allow
+              Action:
+                - sns:Publish
+              Resource: '*'
+            - Effect: Allow
+              Action:
+                - mobiletargeting:SendMessages
+                - mobiletargeting:GetApp
+              Resource: '*'
+            - Effect: Allow
+              Action:
+                - sms-voice:SendTextMessage
+                - sms-voice:DescribePhoneNumbers
+                - sms-voice:DescribePools
+              Resource: '*'
+            - Effect: Allow
+              Action:
+                - logs:CreateLogGroup
+                - logs:CreateLogStream
+                - logs:PutLogEvents
+              Resource: '*'
+
+  # Lambda permission for SNS to invoke SMS function
+  SNSInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref SMSIntegrationFunction
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+
+Outputs:
+  SalesforceIntegrationFunctionArn:
+    Description: ARN of the Salesforce Integration Lambda Function
+    Value: !GetAtt SalesforceIntegrationFunction.Arn
+    Export:
+      Name: SalesforceIntegrationFunctionArn
+  
+  SalesforceIntegrationFunctionName:
+    Description: Name of the Salesforce Integration Lambda Function
+    Value: !Ref SalesforceIntegrationFunction
+
+  SMSIntegrationFunctionArn:
+    Description: ARN of the SMS Integration Lambda Function
+    Value: !GetAtt SMSIntegrationFunction.Arn
+    Export:
+      Name: SMSIntegrationFunctionArn
+
+  SMSIntegrationFunctionName:
+    Description: Name of the SMS Integration Lambda Function
+    Value: !Ref SMSIntegrationFunction
+
+  AgentCaseCreationFunctionArn:
+    Description: ARN of the Agent Case Creation Lambda Function
+    Value: !GetAtt AgentCaseCreationFunction.Arn
+    Export:
+      Name: AgentCaseCreationFunctionArn
+
+  AgentWorkspaceApiUrl:
+    Description: API Gateway endpoint URL for Agent Workspace
+    Value: !Sub 'https://${AgentWorkspaceApi}.execute-api.${AWS::Region}.amazonaws.com/prod/create-case'
+    Export:
+      Name: AgentWorkspaceApiUrl

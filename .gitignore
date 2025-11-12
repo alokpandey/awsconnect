@@ -1,0 +1,96 @@
+# AWS SAM
+.aws-sam/
+samconfig.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets (just in case)
+secrets.json
+credentials.json
+*.pem
+*.key
+
+# Test outputs
+response.json
+test-output/
+
+# Logs
+*.log
+
+# Documentation (keep only README.md)
+*_SETUP.md
+*_GUIDE.md
+*_SUMMARY.md
+QUICKSTART.md
+GET_STARTED.md
+salesforce-setup-help.md
+*.docx
+
+# Test/Response files
+response*.json
+test-event.json
+sample-flow.json
+simple-salesforce-flow.json
+
+# Backups
+*-backup.json
+
+# Generated files
+lambda/*.zip
+
+# Test/Debug HTML
+agent-workspace/debug.html
+agent-workspace/login-test.html
+agent-workspace/logout.html
+agent-workspace/test-ccp.html
+agent-workspace/connect-streams.js
+
+# Test scripts
+test-*.py
+test-*.sh
+complete-setup-test.sh
+check-*.sh
+setup-pinpoint.sh
+verify-phone.sh
+simple-setup.sh
+
+# Deployment-specific configs
+eum-*.json
+storage-config.json
+
+# Temporary files
+.ngrok_url

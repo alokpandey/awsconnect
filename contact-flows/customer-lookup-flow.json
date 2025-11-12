@@ -1,0 +1,95 @@
+{
+  "Version": "2019-10-30",
+  "StartAction": "12345678-1234-1234-1234-123456789012",
+  "Metadata": {
+    "entryPointPosition": {
+      "x": 20,
+      "y": 20
+    },
+    "snapToGrid": false,
+    "ActionMetadata": {
+      "12345678-1234-1234-1234-123456789012": {
+        "position": {
+          "x": 176,
+          "y": 42
+        }
+      },
+      "23456789-2345-2345-2345-234567890123": {
+        "position": {
+          "x": 429,
+          "y": 42
+        },
+        "dynamicMetadata": {},
+        "useDynamic": false
+      },
+      "34567890-3456-3456-3456-345678901234": {
+        "position": {
+          "x": 682,
+          "y": 42
+        }
+      },
+      "01234567-0123-0123-0123-012345678901": {
+        "position": {
+          "x": 935,
+          "y": 42
+        }
+      }
+    }
+  },
+  "Actions": [
+    {
+      "Identifier": "12345678-1234-1234-1234-123456789012",
+      "Type": "MessageParticipant",
+      "Parameters": {
+        "Text": "Thank you for calling. Please wait while we look up your information."
+      },
+      "Transitions": {
+        "NextAction": "23456789-2345-2345-2345-234567890123",
+        "Errors": [],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "23456789-2345-2345-2345-234567890123",
+      "Type": "InvokeExternalResource",
+      "Parameters": {
+        "FunctionArn": "arn:aws:lambda:us-east-1:628952551539:function:AWSConnect-Salesforce-Integration",
+        "TimeLimit": "8"
+      },
+      "Transitions": {
+        "NextAction": "34567890-3456-3456-3456-345678901234",
+        "Errors": [
+          {
+            "NextAction": "34567890-3456-3456-3456-345678901234",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "34567890-3456-3456-3456-345678901234",
+      "Type": "TransferToQueue",
+      "Parameters": {
+        "QueueId": "arn:aws:connect:us-east-1:628952551539:instance/4b272ecb-0861-489f-aaad-dd30d67dde4a/queue/787e9c97-1c40-41b7-9722-829bf6dbf022"
+      },
+      "Transitions": {
+        "NextAction": "",
+        "Errors": [
+          {
+            "NextAction": "01234567-0123-0123-0123-012345678901",
+            "ErrorType": "NoMatchingError"
+          }
+        ],
+        "Conditions": []
+      }
+    },
+    {
+      "Identifier": "01234567-0123-0123-0123-012345678901",
+      "Type": "DisconnectParticipant",
+      "Parameters": {},
+      "Transitions": {}
+    }
+  ]
+}
+

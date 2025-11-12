@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Connect Agent Workspace - Salesforce Integration</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- AWS Connect CCP (Contact Control Panel) -->
+        <div class="ccp-container">
+            <h2>AWS Connect Control Panel</h2>
+            <div id="ccp"></div>
+        </div>
+
+        <!-- Customer Information & Case Form -->
+        <div class="workspace-container">
+            <div class="header">
+                <h1>Agent Workspace - Salesforce Integration</h1>
+                <div id="connection-status" class="status-disconnected">Disconnected</div>
+            </div>
+
+            <!-- Customer Information Section -->
+            <div class="section customer-info">
+                <h2>📞 Customer Information</h2>
+                <div id="customer-loading" class="loading" style="display: none;">
+                    Loading customer information...
+                </div>
+                <div id="customer-details" style="display: none;">
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <label>Phone Number:</label>
+                            <span id="customer-phone">-</span>
+                        </div>
+                        <div class="info-item">
+                            <label>Name:</label>
+                            <span id="customer-name">-</span>
+                        </div>
+                        <div class="info-item">
+                            <label>Email:</label>
+                            <span id="customer-email">-</span>
+                        </div>
+                        <div class="info-item">
+                            <label>Account:</label>
+                            <span id="customer-account">-</span>
+                        </div>
+                        <div class="info-item">
+                            <label>Contact ID:</label>
+                            <span id="customer-contact-id">-</span>
+                        </div>
+                        <div class="info-item">
+                            <label>Account ID:</label>
+                            <span id="customer-account-id">-</span>
+                        </div>
+                    </div>
+                    <div id="customer-not-found" class="warning" style="display: none;">
+                        ⚠️ Customer not found in Salesforce. A new case will be created without contact linkage.
+                    </div>
+                </div>
+                <div id="no-call" class="info-message">
+                    No active call. Customer information will appear when a call is connected.
+                </div>
+            </div>
+
+            <!-- Case Creation Form -->
+            <div class="section case-form">
+                <h2>📝 Create Case</h2>
+                <form id="case-form">
+                    <div class="form-group">
+                        <label for="case-subject">Subject *</label>
+                        <input type="text" id="case-subject" name="subject" required 
+                               placeholder="Brief description of the issue">
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="case-priority">Priority *</label>
+                            <select id="case-priority" name="priority" required>
+                                <option value="Low">Low</option>
+                                <option value="Medium" selected>Medium</option>
+                                <option value="High">High</option>
+                                <option value="Critical">Critical</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="case-type">Type *</label>
+                            <select id="case-type" name="type" required>
+                                <option value="Question">Question</option>
+                                <option value="Problem">Problem</option>
+                                <option value="Feature Request">Feature Request</option>
+                                <option value="Complaint">Complaint</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="case-status">Status *</label>
+                            <select id="case-status" name="status" required>
+                                <option value="New" selected>New</option>
+                                <option value="Working">Working</option>
+                                <option value="Escalated">Escalated</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="case-origin">Origin</label>
+                            <select id="case-origin" name="origin">
+                                <option value="Phone" selected>Phone</option>
+                                <option value="Email">Email</option>
+                                <option value="Web">Web</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="case-description">Description *</label>
+                        <textarea id="case-description" name="description" rows="6" required
+                                  placeholder="Detailed description of the customer's issue or request..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="case-notes">Agent Notes</label>
+                        <textarea id="case-notes" name="notes" rows="3"
+                                  placeholder="Internal notes (optional)..."></textarea>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" id="submit-case" class="btn btn-primary" disabled>
+                            Create Case in Salesforce
+                        </button>
+                        <button type="button" id="clear-form" class="btn btn-secondary">
+                            Clear Form
+                        </button>
+                    </div>
+                </form>
+
+                <div id="case-success" class="success-message" style="display: none;">
+                    ✅ Case created successfully! Case ID: <span id="created-case-id"></span>
+                </div>
+                <div id="case-error" class="error-message" style="display: none;">
+                    ❌ Error creating case: <span id="error-message"></span>
+                </div>
+            </div>
+
+            <!-- Call History -->
+            <div class="section call-history">
+                <h2>📋 Recent Activity</h2>
+                <div id="activity-log">
+                    <p class="info-message">Activity log will appear here...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AWS Connect Streams API (Local Copy) -->
+    <script src="connect-streams.js"></script>
+    <script src="app.js?v=2"></script>
+</body>
+</html>
+

@@ -1,0 +1,68 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Voicemail Handler Lambda for AWS Connect
+
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: python3.11
+    MemorySize: 256
+
+Resources:
+  VoicemailHandlerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: AWSConnect-Voicemail-Handler
+      CodeUri: lambda/
+      Handler: voicemail_handler.lambda_handler
+      Description: Handle voicemail metadata storage and retrieval
+      Environment:
+        Variables:
+          DYNAMODB_TABLE: VoicemailMetadata
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: VoicemailMetadata
+        - S3ReadPolicy:
+            BucketName: awsconnect-voicemail-recordings-628952551539
+        - Statement:
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:GetObjectVersion
+              Resource: 
+                - arn:aws:s3:::awsconnect-voicemail-recordings-628952551539/*
+      Events:
+        ApiEvent:
+          Type: Api
+          Properties:
+            Path: /voicemail
+            Method: post
+            RestApiId: !Ref VoicemailApi
+
+  VoicemailApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      Cors:
+        AllowMethods: "'POST, GET, OPTIONS'"
+        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
+        AllowOrigin: "'*'"
+
+  # Permission for AWS Connect to invoke the Lambda
+  ConnectInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref VoicemailHandlerFunction
+      Action: lambda:InvokeFunction
+      Principal: connect.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+
+Outputs:
+  VoicemailHandlerFunction:
+    Description: "Voicemail Handler Lambda Function ARN"
+    Value: !GetAtt VoicemailHandlerFunction.Arn
+
+  VoicemailHandlerApi:
+    Description: "API Gateway endpoint URL"
+    Value: !Sub "https://${VoicemailApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/voicemail/"
+
